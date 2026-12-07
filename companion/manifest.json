@@ -1,0 +1,28 @@
+{
+	"$schema": "../node_modules/@companion-module/base/assets/manifest.schema.json",
+	"type": "connection",
+	"id": "analogway-aquilon",
+	"name": "analogway-aquilon",
+	"shortname": "aquilon",
+	"description": "Control Analog Way Aquilon (RS and C series) presentation systems with firmware v4.0 or higher through the REST API",
+	"version": "0.0.0",
+	"license": "MIT",
+	"repository": "git+https://github.com/Djeru-n/AWJ-Module.git",
+	"bugs": "https://github.com/Djeru-n/AWJ-Module/issues",
+	"maintainers": [
+		{
+			"name": "Markus Zellner",
+			"email": "markus.zellner@hotmail.de"
+		}
+	],
+	"runtime": {
+		"type": "node22",
+		"api": "nodejs-ipc",
+		"apiVersion": "0.0.0",
+		"entrypoint": "../dist/main.js"
+	},
+	"legacyIds": [],
+	"manufacturer": "Analog Way",
+	"products": ["Aquilon RS", "Aquilon C", "Aquilon C+", "Aquilon CMINI", "Aquilon CMAX"],
+	"keywords": ["Video", "Switcher", "Presentation system", "Screen", "Multiviewer", "Audio", "Dante", "LivePremier"]
+}

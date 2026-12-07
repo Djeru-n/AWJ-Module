@@ -1,0 +1,93 @@
+/**
+ * Properties that are only available through the AWJ protocol (Programmer's Guide v6.2) and not through the REST API:
+ * the loaded memories, the T-bar position and the freeze state of layers.
+ */
+
+export interface AwjResource {
+	key: string
+	/** JSON path of the property, e.g. "DeviceObject/$screenAuxGroup/@items/S1/status/@props/transition" */
+	path: string
+	parse: (raw: unknown) => unknown
+}
+
+export type ScreenKind = 'S' | 'A'
+export type Transition = 'AT_DOWN' | 'AT_UP'
+export type Side = 'program' | 'preview'
+
+const parseTransition = (raw: unknown): Transition | undefined =>
+	raw === 'AT_DOWN' || raw === 'AT_UP' ? raw : undefined
+
+const parseMemoryId = (raw: unknown): number | undefined => {
+	const n = typeof raw === 'string' && raw.trim() !== '' ? Number(raw) : raw
+	return typeof n === 'number' && Number.isInteger(n) && n > 0 ? n : undefined
+}
+
+const parseFreeze = (raw: unknown): string[] =>
+	Array.isArray(raw) ? raw.filter((v): v is string => typeof v === 'string').map((v) => v.toUpperCase()) : []
+
+const group = (kind: ScreenKind): string => (kind === 'S' ? '$screen' : '$auxiliary')
+
+/** T-bar position of a screen (S) or auxiliary screen (A) */
+export const transitionResource = (kind: ScreenKind, n: number): AwjResource => ({
+	key: `awj:transition:${kind}${n}`,
+	path: `DeviceObject/$screenAuxGroup/@items/${kind}${n}/status/@props/transition`,
+	parse: parseTransition,
+})
+
+/** Number of the memory (preset) last loaded into preset slot A or B of a screen */
+export const presetIdResource = (kind: ScreenKind, n: number, slot: 'A' | 'B'): AwjResource => ({
+	key: `awj:presetid:${kind}${n}:${slot}`,
+	path: `DeviceObject/presetBank/status/presetId/${group(kind)}/@items/${kind}${n}/$preset/@items/${slot}/@props/id`,
+	parse: parseMemoryId,
+})
+
+export const masterMemoryResource = (side: Side): AwjResource => ({
+	key: `awj:master:${side}`,
+	path: `DeviceObject/masterPresetBank/status/lastUsed/$presetMode/@items/${side.toUpperCase()}/@props/memoryId`,
+	parse: parseMemoryId,
+})
+
+/** Freeze state of a layer (firmware 4.4 or higher): a list with "DOWN" and/or "UP" */
+export const layerFreezeResource = (screen: number, layer: number): AwjResource => ({
+	key: `awj:freeze:S${screen}:${layer}`,
+	path: `DeviceObject/$screen/@items/S${screen}/$layer/@items/${layer}/control/@props/freeze`,
+	parse: parseFreeze,
+})
+
+// ---- T-bar logic (guide section 3.8) --------------------------------------------------------
+
+/** Preset slot that holds program or preview: A is program while the T-bar is down, B while it is up. */
+export function slotFor(transition: Transition | undefined, side: Side): 'A' | 'B' | undefined {
+	if (!transition) return undefined
+	const programIsA = transition === 'AT_DOWN'
+	return (side === 'program') === programIsA ? 'A' : 'B'
+}
+
+/** Whether the layer is frozen on program / preview (table in guide section 3.5) */
+export function frozenOn(freeze: string[] | undefined, transition: Transition | undefined, side: Side): boolean {
+	if (!freeze || !transition) return false
+	// at DOWN the program is the "DOWN" parameter set; at UP it is the "UP" set. Preview is the other one.
+	const programKey = transition === 'AT_DOWN' ? 'DOWN' : 'UP'
+	const wanted = side === 'program' ? programKey : programKey === 'DOWN' ? 'UP' : 'DOWN'
+	return freeze.includes(wanted)
+}
+
+/** Paths of the two resources needed to know which memory is loaded on program / preview of a screen */
+export function memoryResources(kind: ScreenKind, n: number): AwjResource[] {
+	return [transitionResource(kind, n), presetIdResource(kind, n, 'A'), presetIdResource(kind, n, 'B')]
+}
+
+type Getter = (key: string) => unknown
+
+/** Memory loaded on program / preview of a screen or auxiliary screen, undefined while unknown */
+export function loadedMemory(get: Getter, kind: ScreenKind, n: number, side: Side): number | undefined {
+	const slot = slotFor(get(transitionResource(kind, n).key) as Transition | undefined, side)
+	if (!slot) return undefined
+	return get(presetIdResource(kind, n, slot).key) as number | undefined
+}
+
+export const SCREEN_ADDRESS = (kind: ScreenKind, n: number): string => `${kind}${n}`
+
+/** Path of a preset slot's layer property, e.g. keying. `slot` follows the T-bar (see slotFor). */
+export const layerPresetPath = (kind: ScreenKind, n: number, slot: 'A' | 'B', layer: number, tail: string): string =>
+	`DeviceObject/${group(kind)}/@items/${kind}${n}/$preset/@items/${slot}/$layer/@items/${layer}/${tail}`
