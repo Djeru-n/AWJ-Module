@@ -19,6 +19,7 @@ import {
 	frozenOn,
 	layerFreezeResource,
 	loadedMemory,
+	timerStateResource,
 	masterMemoryResource,
 	memoryResources,
 	transitionResource,
@@ -69,6 +70,8 @@ export type FeedbacksSchema = {
 	screen_memory_text: { type: 'value'; options: { screen: number; target: string }; result: string }
 	aux_memory_text: { type: 'value'; options: { aux: number; target: string }; result: string }
 	master_memory_text: { type: 'value'; options: { target: string }; result: string }
+	timer_state: { type: 'boolean'; options: { timer: number; state: string } }
+	timer_state_text: { type: 'value'; options: { timer: number }; result: string }
 	thumbnail: { type: 'advanced'; options: { kind: string; number: number } }
 	device_connected: { type: 'boolean'; options: Record<string, never> }
 	layer_source: { type: 'boolean'; options: { screen: number; layer: number; target: string } & SourceOptions }
@@ -126,6 +129,13 @@ const WIDGET_KINDS: SourceKind[] = [
 	'timer',
 	'none',
 ]
+
+const TIMER_STATE_TEXT: Record<string, string> = {
+	IDLE: 'Stopped',
+	RUNNING: 'Running',
+	PAUSED: 'Paused',
+	ELAPSED: 'Elapsed',
+}
 
 const isThumbnailKind = (v: unknown): v is ThumbnailKind => THUMBNAIL_CHOICES.some((c) => c.id === v)
 
@@ -727,6 +737,48 @@ export function UpdateFeedbacks(self: ModuleInstance): void {
 			options: [targetField()],
 			unsubscribe: unsubscribeAwj,
 			callback: (fb) => (isTarget(fb.options.target) ? String(masterOf(fb, fb.options.target) ?? '') : ''),
+		},
+
+		timer_state: {
+			type: 'boolean',
+			name: 'Timer state (AWJ)',
+			description: 'True when the timer is stopped, running, paused or elapsed. Not part of the official guides.',
+			defaultStyle: GREEN,
+			options: [
+				num('timer', 'Timer', 1, LIMITS.timers, 1),
+				{
+					id: 'state',
+					type: 'dropdown',
+					label: 'State',
+					choices: [
+						{ id: 'RUNNING', label: 'Running' },
+						{ id: 'PAUSED', label: 'Paused' },
+						{ id: 'IDLE', label: 'Stopped' },
+						{ id: 'ELAPSED', label: 'Elapsed' },
+					],
+					default: 'RUNNING',
+				},
+			],
+			unsubscribe: unsubscribeAwj,
+			callback: (fb) => {
+				const { timer, state: wanted } = fb.options
+				if (!isInt(timer, 1, LIMITS.timers)) return false
+				const res = timerStateResource(timer)
+				return watchAwj(fb, [res])(res.key) === wanted
+			},
+		},
+
+		timer_state_text: {
+			type: 'value',
+			name: 'Timer state (text, AWJ)',
+			description: '"Stopped", "Running", "Paused" or "Elapsed"; empty while unknown',
+			options: [num('timer', 'Timer', 1, LIMITS.timers, 1)],
+			unsubscribe: unsubscribeAwj,
+			callback: (fb) => {
+				if (!isInt(fb.options.timer, 1, LIMITS.timers)) return ''
+				const res = timerStateResource(fb.options.timer)
+				return TIMER_STATE_TEXT[String(watchAwj(fb, [res])(res.key))] ?? ''
+			},
 		},
 
 		thumbnail: {

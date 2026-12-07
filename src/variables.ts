@@ -1,7 +1,8 @@
 import type { CompanionVariableDefinitions } from '@companion-module/base'
 import type ModuleInstance from './main.js'
-import { loadedMemory, masterMemoryResource, type Side } from './awjresources.js'
+import { loadedMemory, masterMemoryResource, timerStateResource, type Side } from './awjresources.js'
 import type { DeviceState } from './state.js'
+import { LIMITS } from './types.js'
 
 export type VariablesSchema = Record<string, string | number | boolean | undefined>
 
@@ -71,7 +72,20 @@ function awjEntries(state: DeviceState): Entry[] {
 			value: (get(masterMemoryResource(side).key) as number | undefined) ?? '',
 		})
 	}
+	for (let timer = 1; timer <= LIMITS.timers; timer++)
+		entries.push({
+			id: `timer_${timer}_state`,
+			name: `Timer ${timer} state (Stopped / Running / Paused / Elapsed)`,
+			value: TIMER_TEXT[String(get(timerStateResource(timer).key))] ?? '',
+		})
 	return entries
+}
+
+const TIMER_TEXT: Record<string, string> = {
+	IDLE: 'Stopped',
+	RUNNING: 'Running',
+	PAUSED: 'Paused',
+	ELAPSED: 'Elapsed',
 }
 
 export const inputStatusText = (i: { isValid: boolean; isFrozen: boolean }): string =>

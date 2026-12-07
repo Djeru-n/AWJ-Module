@@ -13,7 +13,15 @@ import {
 	multiviewerChoices,
 	screenChoices,
 } from './choices.js'
-import { layerPresetPath, slotFor, transitionResource, type Transition } from './awjresources.js'
+import {
+	layerPresetPath,
+	slotFor,
+	timerCommandPath,
+	timerStateResource,
+	transitionResource,
+	type TimerCommand,
+	type Transition,
+} from './awjresources.js'
 import { num } from './fields.js'
 import type ModuleInstance from './main.js'
 import { AUDIO_SOURCE_GROUPS, audioBase, parseAudioChannels } from './resources.js'
@@ -55,6 +63,7 @@ export type ActionsSchema = {
 	group_backup_trigger: { options: { group: number; slot: string } }
 	group_backup_auto: { options: { group: number; enabled: boolean } }
 	awj_command: { options: { op: string; path: string; value: string } }
+	timer_transport: { options: { timer: number; cmd: string } }
 }
 
 const BACKUP_SLOTS = [
@@ -702,6 +711,57 @@ export function UpdateActions(self: ModuleInstance): void {
 						`DeviceObject/backup/$group/@items/GROUP_${group}/control/@props/enableAutoSelect`,
 						options.enabled === true,
 					)
+				}),
+		},
+
+		timer_transport: {
+			name: 'Timer: start / stop / pause (AWJ)',
+			description:
+				'Controls a timer. Not part of the official guides: the path comes from the object model of the Web RCS. Needs the AWJ connection.',
+			options: [
+				num('timer', 'Timer', 1, LIMITS.timers, 1),
+				{
+					id: 'cmd',
+					type: 'dropdown',
+					label: 'Command',
+					choices: [
+						{ id: 'start', label: 'Start' },
+						{ id: 'stop', label: 'Stop' },
+						{ id: 'pause', label: 'Pause' },
+						{ id: 'toggle_pause', label: 'Toggle start / pause' },
+						{ id: 'toggle_stop', label: 'Toggle start / stop' },
+					],
+					default: 'start',
+				},
+			],
+			callback: async ({ options }) =>
+				run(self, 'Timer', async () => {
+					const timer = int(options.timer, 'Timer', 1, LIMITS.timers)
+					let command: TimerCommand
+					switch (options.cmd) {
+						case 'start':
+							command = 'xStart'
+							break
+						case 'stop':
+							command = 'xStop'
+							break
+						case 'pause':
+							command = 'xPause'
+							break
+						case 'toggle_pause':
+						case 'toggle_stop': {
+							const state = await self.awjGetValue(timerStateResource(timer).path)
+							const running = state === 'RUNNING' || (options.cmd === 'toggle_stop' && state === 'ELAPSED')
+							command = !running ? 'xStart' : options.cmd === 'toggle_pause' ? 'xPause' : 'xStop'
+							break
+						}
+						default:
+							throw new Error(`Unknown timer command "${options.cmd}"`)
+					}
+					// the command is a trigger: pulse it (false, then true) so that it fires every time
+					const path = timerCommandPath(timer, command)
+					self.awjSet(path, false)
+					self.awjSet(path, true)
 				}),
 		},
 

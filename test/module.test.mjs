@@ -14,7 +14,14 @@ import { resolveSource } from '../dist/sources.js'
 import { startAwjMock } from './mock-awj.mjs'
 import { AwjClient } from '../dist/awj.js'
 import { AwjStore } from '../dist/awjstore.js'
-import { frozenOn, loadedMemory, memoryResources, masterMemoryResource, slotFor } from '../dist/awjresources.js'
+import {
+	frozenOn,
+	loadedMemory,
+	memoryResources,
+	masterMemoryResource,
+	slotFor,
+	timerStateResource,
+} from '../dist/awjresources.js'
 import { ThumbnailService } from '../dist/thumbnails.js'
 import { inputResource, layerResource, parseInput, parseScreen } from '../dist/resources.js'
 
@@ -881,6 +888,7 @@ describe('AWJ connection', () => {
 				['A', 1],
 			])
 				self.awjStore.watchSet(`__mem:${kind}${id}`, memoryResources(kind, id))
+			for (let t = 1; t <= 4; t++) self.awjStore.watchSet(`__timer:${t}`, [timerStateResource(t)])
 			self.awjStore.watchSet('__mem:master', [masterMemoryResource('program'), masterMemoryResource('preview')])
 			self.awjStore.attach(client)
 			UpdateActions(self)
@@ -985,6 +993,71 @@ describe('AWJ connection', () => {
 			self.awjStore.unwatch('m1')
 			self.awjStore.unwatch('z1')
 			assert.ok(self.awjStore.watchedCount <= count)
+		})
+
+		test('timer variables and feedbacks', async () => {
+			const v = Object.fromEntries(variableEntries(self.deviceState).map((e) => [e.id, e.value]))
+			assert.deepEqual(
+				[1, 2, 3, 4].map((t) => v[`timer_${t}_state`]),
+				['Stopped', 'Running', 'Elapsed', 'Paused'],
+			)
+			assert.ok('timer_1_state' in self.variableDefs)
+			run('ts1', 'timer_state', { timer: 2, state: 'RUNNING' })
+			run('ts2', 'timer_state_text', { timer: 4 })
+			await sleep(100)
+			assert.equal(run('ts1', 'timer_state', { timer: 2, state: 'RUNNING' }), true)
+			assert.equal(run('ts1', 'timer_state', { timer: 2, state: 'PAUSED' }), false)
+			assert.equal(run('ts2', 'timer_state_text', { timer: 4 }), 'Paused')
+			assert.equal(run('ts3', 'timer_state', { timer: 9, state: 'RUNNING' }), false)
+			// somebody starts timer 1 on the device -> pushed
+			awj.change('DeviceObject/$timer/@items/TIMER_1/status/@props/state', 'RUNNING')
+			await sleep(80)
+			assert.equal(run('ts4', 'timer_state_text', { timer: 1 }), 'Running')
+			awj.change('DeviceObject/$timer/@items/TIMER_1/status/@props/state', 'IDLE')
+			await sleep(60)
+		})
+		test('timer start / stop / pause pulse the command', async () => {
+			const cmdPath = (t, c) => `DeviceObject/$timer/@items/TIMER_${t}/control/@props/${c}`
+			awj.writes.length = 0
+			await act('timer_transport', { timer: 1, cmd: 'start' })
+			await act('timer_transport', { timer: 2, cmd: 'pause' })
+			await act('timer_transport', { timer: 3, cmd: 'stop' })
+			await sleep(60)
+			assert.deepEqual(awj.writes, [
+				{ path: cmdPath(1, 'xStart'), value: false },
+				{ path: cmdPath(1, 'xStart'), value: true },
+				{ path: cmdPath(2, 'xPause'), value: false },
+				{ path: cmdPath(2, 'xPause'), value: true },
+				{ path: cmdPath(3, 'xStop'), value: false },
+				{ path: cmdPath(3, 'xStop'), value: true },
+			])
+		})
+		test('timer toggles decide from the state read at that moment', async () => {
+			const cmdPath = (t, c) => `DeviceObject/$timer/@items/TIMER_${t}/control/@props/${c}`
+			const last = () => awj.writes.at(-1).path
+			await act('timer_transport', { timer: 1, cmd: 'toggle_pause' }) // stopped -> start
+			await sleep(40)
+			assert.equal(last(), cmdPath(1, 'xStart'))
+			await act('timer_transport', { timer: 2, cmd: 'toggle_pause' }) // running -> pause
+			await sleep(40)
+			assert.equal(last(), cmdPath(2, 'xPause'))
+			await act('timer_transport', { timer: 2, cmd: 'toggle_stop' }) // running -> stop
+			await sleep(40)
+			assert.equal(last(), cmdPath(2, 'xStop'))
+			await act('timer_transport', { timer: 3, cmd: 'toggle_stop' }) // elapsed -> stop
+			await sleep(40)
+			assert.equal(last(), cmdPath(3, 'xStop'))
+			await act('timer_transport', { timer: 4, cmd: 'toggle_pause' }) // paused -> start (resume)
+			await sleep(40)
+			assert.equal(last(), cmdPath(4, 'xStart'))
+			await assert.rejects(act('timer_transport', { timer: 5, cmd: 'start' }), /between 1 and 4/)
+			await assert.rejects(act('timer_transport', { timer: 1, cmd: 'rewind' }), /Unknown timer command/)
+		})
+		test('timer presets use existing actions and feedbacks', () => {
+			assert.ok(self.presets.timer_1_start_pause)
+			assert.ok(self.presets.timer_4_stop)
+			assert.equal(self.presets.timer_2_start_pause.steps[0].down[0].actionId, 'timer_transport')
+			assert.ok(self.presetSections.some((sec) => sec.id === 'timers'))
 		})
 
 		test('keying actions write to the slot that is program / preview', async () => {

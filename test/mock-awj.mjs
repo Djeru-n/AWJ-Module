@@ -22,6 +22,10 @@ export async function startAwjMock() {
 		['DeviceObject/$screen/@items/S2/$layer/@items/1/control/@props/freeze', ['DOWN', 'UP']],
 		['DeviceObject/$screenAuxGroup/@items/S2/status/@props/transition', 'AT_UP'],
 		['DeviceObject/$screen/@items/S1/$preset/@items/A/$layer/@items/1/keying/@props/enable', false],
+		['DeviceObject/$timer/@items/TIMER_1/status/@props/state', 'IDLE'],
+		['DeviceObject/$timer/@items/TIMER_2/status/@props/state', 'RUNNING'],
+		['DeviceObject/$timer/@items/TIMER_3/status/@props/state', 'ELAPSED'],
+		['DeviceObject/$timer/@items/TIMER_4/status/@props/state', 'PAUSED'],
 	])
 	const state = { silent: false, chunked: false, gets: 0 }
 	const writes = [] // { path, value }

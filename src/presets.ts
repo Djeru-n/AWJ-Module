@@ -5,6 +5,7 @@ import {
 	type CompanionPresetSection,
 } from '@companion-module/base'
 import type ModuleInstance from './main.js'
+import { LIMITS } from './types.js'
 import type { ModuleSchema } from './main.js'
 
 const WHITE = combineRgb(255, 255, 255)
@@ -34,6 +35,7 @@ export function UpdatePresets(self: ModuleInstance): void {
 		layerText: [] as string[],
 		alarms: [] as string[],
 		thumbnails: [] as string[],
+		timers: [] as string[],
 	}
 
 	for (const [id, s] of state.screens) {
@@ -294,6 +296,47 @@ export function UpdatePresets(self: ModuleInstance): void {
 		}
 		groups.alarms.push('status_awj_connected')
 	}
+
+	// Timers (AWJ): one button each for start / pause and for stop
+	if (state.useAwj) {
+		for (let timer = 1; timer <= LIMITS.timers; timer++) {
+			const startId = `timer_${timer}_start_pause`
+			presets[startId] = {
+				type: 'simple',
+				name: `Timer ${timer} start / pause`,
+				notes: 'Starts the timer, pauses it while it runs. Green: running, dark green: paused.',
+				style: style(`TIMER ${timer}\\n▶`),
+				steps: [{ down: [{ actionId: 'timer_transport', options: { timer, cmd: 'toggle_pause' } }], up: [] }],
+				feedbacks: [
+					{
+						feedbackId: 'timer_state',
+						options: { timer, state: 'RUNNING' },
+						style: { bgcolor: combineRgb(0, 140, 0), color: WHITE, text: `TIMER ${timer}\\n⏸` },
+					},
+					{
+						feedbackId: 'timer_state',
+						options: { timer, state: 'PAUSED' },
+						style: { bgcolor: combineRgb(0, 70, 0), color: WHITE, text: `TIMER ${timer}\\n▶` },
+					},
+					{
+						feedbackId: 'timer_state',
+						options: { timer, state: 'ELAPSED' },
+						style: { bgcolor: combineRgb(200, 0, 0), color: WHITE, text: `TIMER ${timer}\\nEND` },
+					},
+				],
+			}
+			const stopId = `timer_${timer}_stop`
+			presets[stopId] = {
+				type: 'simple',
+				name: `Timer ${timer} stop`,
+				style: style(`TIMER ${timer}\\n⏹`),
+				steps: [{ down: [{ actionId: 'timer_transport', options: { timer, cmd: 'stop' } }], up: [] }],
+				feedbacks: [],
+			}
+			groups.timers.push(startId, stopId)
+		}
+	}
+
 	const thumbs: [string, string, number][] = []
 	for (const [id, i] of state.inputs)
 		if (i.isEnabled && i.isVisibleInSourceLists && thumbs.length < 16) thumbs.push(['inputs', 'IN', id])
@@ -335,6 +378,11 @@ export function UpdatePresets(self: ModuleInstance): void {
 				{ id: 'status_layers', type: 'simple', name: 'Layer sources', presets: groups.layerText },
 				{ id: 'status_alarms', type: 'simple', name: 'Alarms & state', presets: groups.alarms },
 			],
+		},
+		{
+			id: 'timers',
+			name: 'Timers',
+			definitions: [{ id: 'timer_buttons', type: 'simple', name: 'Timer control', presets: groups.timers }],
 		},
 		{
 			id: 'thumbnails',

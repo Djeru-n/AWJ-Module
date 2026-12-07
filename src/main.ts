@@ -2,7 +2,8 @@ import { InstanceBase, InstanceStatus, type SomeCompanionConfigField } from '@co
 import { UpdateActions, type ActionsSchema } from './actions.js'
 import { ApiError, AquilonClient, normalizeHost } from './api.js'
 import { AWJ_PORT, AwjClient } from './awj.js'
-import { masterMemoryResource, memoryResources } from './awjresources.js'
+import { masterMemoryResource, memoryResources, timerStateResource } from './awjresources.js'
+import { LIMITS } from './types.js'
 import { AwjStore } from './awjstore.js'
 import { ThumbnailService } from './thumbnails.js'
 import { GetConfigFields, type ModuleConfig, type ModuleSecrets } from './config.js'
@@ -175,6 +176,8 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 			if (s.isEnabled) this.awjStore.watchSet(`__mem:S${id}`, memoryResources('S', id))
 		for (const [id, s] of this.deviceState.auxScreens)
 			if (s.isEnabled) this.awjStore.watchSet(`__mem:A${id}`, memoryResources('A', id))
+		for (let timer = 1; timer <= LIMITS.timers; timer++)
+			this.awjStore.watchSet(`__timer:${timer}`, [timerStateResource(timer)])
 		this.awjStore.watchSet('__mem:master', [masterMemoryResource('program'), masterMemoryResource('preview')])
 	}
 
@@ -183,7 +186,7 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 		if (this.#awjVarTimer) return
 		this.#awjVarTimer = setTimeout(() => {
 			this.#awjVarTimer = undefined
-			UpdateVariableValues(this, /^(awj_connected$|(screen|aux|master)_.*_memory$)/)
+			UpdateVariableValues(this, /^(awj_connected$|(screen|aux|master)_.*_memory$|timer_\d+_state$)/)
 		}, 50)
 	}
 

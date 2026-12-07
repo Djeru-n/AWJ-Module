@@ -23,9 +23,10 @@ User documentation: [companion/HELP.md](./companion/HELP.md)
 - `src/actions.ts`, `src/feedbacks.ts`, `src/variables.ts`, `src/presets.ts` use the typed schema of `@companion-module/base` 2.x.
 - Source selection (`input` + number, …) is shared between actions and feedbacks in `src/sources.ts`.
 
-Neither the REST API (guide v6.0) nor the AWJ protocol (guide v6.2) offers timers (start/stop/state), GPIO, setting freeze, cut,
-take time, T-bar control or test patterns, so the module has no actions for them. Timers can only be _seen_ through the thumbnail picture.
-The older Web RCS WebSocket (used by `companion-module-analogway-awj`) is deliberately not used.
+Neither the REST API (guide v6.0) nor the AWJ protocol (guide v6.2) offers GPIO, setting freeze, cut, take time, T-bar control or test patterns,
+so the module has no actions for them. **Timer start/stop/pause** are not in the guides either; they use the path of the Web RCS object model
+(`DeviceObject/$timer/@items/TIMER_n/control/@props/xStart|xStop|xPause`, state in `.../status/@props/state`) as shown by the community
+module `companion-module-analogway-awj`, sent over the AWJ connection. Treat that as unverified until tested on a device.
 
 ## Development
 

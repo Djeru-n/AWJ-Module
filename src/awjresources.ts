@@ -91,3 +91,21 @@ export const SCREEN_ADDRESS = (kind: ScreenKind, n: number): string => `${kind}$
 /** Path of a preset slot's layer property, e.g. keying. `slot` follows the T-bar (see slotFor). */
 export const layerPresetPath = (kind: ScreenKind, n: number, slot: 'A' | 'B', layer: number, tail: string): string =>
 	`DeviceObject/${group(kind)}/@items/${kind}${n}/$preset/@items/${slot}/$layer/@items/${layer}/${tail}`
+
+// ---- timers --------------------------------------------------------------------------------
+// NOT in the Programmer's Guides. The path follows from the object model that the Web RCS and the community module
+// "companion-module-analogway-awj" use (device/timerList/items/TIMER_n/... == DeviceObject/$timer/@items/TIMER_n/...).
+
+export type TimerCommand = 'xStart' | 'xStop' | 'xPause'
+export type TimerState = 'IDLE' | 'RUNNING' | 'PAUSED' | 'ELAPSED'
+
+export const TIMER_STATES: TimerState[] = ['IDLE', 'RUNNING', 'PAUSED', 'ELAPSED']
+
+export const timerCommandPath = (timer: number, command: TimerCommand): string =>
+	`DeviceObject/$timer/@items/TIMER_${timer}/control/@props/${command}`
+
+export const timerStateResource = (timer: number): AwjResource => ({
+	key: `awj:timer:${timer}:state`,
+	path: `DeviceObject/$timer/@items/TIMER_${timer}/status/@props/state`,
+	parse: (raw) => (typeof raw === 'string' ? raw.toUpperCase() : undefined),
+})
