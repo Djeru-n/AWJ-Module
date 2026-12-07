@@ -5,7 +5,9 @@ import {
 	loadedMemory,
 	masterMemoryResource,
 	timerStateResource,
+	timerTypeResource,
 	timerValueResource,
+	TIMER_TYPE_TEXT,
 	type Side,
 } from './awjresources.js'
 import type { DeviceState } from './state.js'
@@ -82,8 +84,17 @@ function awjEntries(state: DeviceState): Entry[] {
 	for (let timer = 1; timer <= LIMITS.timers; timer++) {
 		entries.push({ id: `timer_${timer}_label`, name: `Timer ${timer} name`, value: state.timerLabel(timer) })
 		const ms = get(timerValueResource(timer).key)
+		entries.push({
+			id: `timer_${timer}_type`,
+			name: `Timer ${timer} type (Countdown / Count up / Time)`,
+			value: TIMER_TYPE_TEXT[String(get(timerTypeResource(timer).key))] ?? '',
+		})
 		entries.push(
-			{ id: `timer_${timer}_time`, name: `Timer ${timer} time (mm:ss, experimental)`, value: formatTimerMs(ms) },
+			{
+				id: `timer_${timer}_time`,
+				name: `Timer ${timer} time (experimental)`,
+				value: formatTimerMs(ms, get(timerTypeResource(timer).key)),
+			},
 			{
 				id: `timer_${timer}_ms`,
 				name: `Timer ${timer} time in milliseconds (experimental)`,

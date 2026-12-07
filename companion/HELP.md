@@ -72,7 +72,7 @@ A feedback starts polling its value when it is used on a button; unused values c
 - `connected`, `system_type`, `system_label`, `system_version`, `system_linked`, `system_link_name`
 - `latency_ms` – response time of the device (rounded to 10 ms)
 - With the AWJ connection: `awj_connected`, `screen_N_program_memory`, `screen_N_preview_memory`, `aux_N_program_memory`,
-  `aux_N_preview_memory`, `master_program_memory`, `master_preview_memory` (the memory that was loaded last, empty if unknown), `timer_N_state` (Stopped / Running / Paused / Elapsed), `timer_N_label` (name of the timer), `timer_N_time` and `timer_N_ms` (current time of the timer, **experimental**)
+  `aux_N_preview_memory`, `master_program_memory`, `master_preview_memory` (the memory that was loaded last, empty if unknown), `timer_N_state` (Stopped / Running / Paused / Elapsed), `timer_N_label` (name of the timer), `timer_N_type` (Countdown / Count up / Time), `timer_N_time` and `timer_N_ms` (current time of the timer, **experimental**)
 - Labels: `screen_N_label`, `aux_N_label`, `input_N_label`, `image_N_label`, `multiviewer_N_label` for everything that is enabled on the device
 - With _Poll all inputs_: `input_N_valid`, `input_N_frozen`, `input_N_status` (`OK` / `No signal` / `Frozen`) for every enabled input,
   and the counters `inputs_total`, `inputs_valid`, `inputs_invalid`, `inputs_frozen`
@@ -96,11 +96,12 @@ interface (`companion-module-analogway-awj`) shows the object path. This module 
 (`DeviceObject/$timer/@items/TIMER_n/control/@props/xStart`, `xStop`, `xPause`). That is **not officially documented**, so check it on your device
 and tell the maintainer if a firmware does not react. Setting the timer duration is not implemented.
 
-**Timer time (experimental):** the module reads the current time of each timer (`status/@props/value`, in milliseconds) through the AWJ connection
-and shows it as `mm:ss` in `timer_N_time`; the timer presets display it. It is the cheaper alternative to the thumbnail, because the
-value is pushed by the device and does not need snapshots. The community module for the older interface says that only the LivePremier
-(firmware 4.3 and higher) reports this value and other devices do not, so on the Aquilon the field may stay **empty**. Check with the
-**Custom AWJ command** action: `get` on `DeviceObject/$timer/@items/TIMER_1/status/@props/value`. Whether the value is the remaining or the elapsed time depends on the timer type. Names given to the timers on the device appear in the dropdowns ("Timer 1 – Opening"), on the preset buttons and in `timer_N_label`; they are read when the AWJ connection comes up and picked up again when they change.
+**Timer time (experimental):** the module reads the current time of each timer (`status/@props/value`, in milliseconds) and the timer type
+through the AWJ connection. `timer_N_time` shows it as `mm:ss` (`h:mm:ss` from one hour on) for a countdown (remaining time) and a count-up timer (elapsed time),
+and as `hh:mm:ss` for the time-of-day type. The device pushes the value, so it is the lighter alternative to the thumbnail. The timer presets display it.
+The community module for the older interface reports the value only for the LivePremier; on the Aquilon it has been seen to work, but the exact
+meaning of the value for the time-of-day type is assumed to be milliseconds since midnight. Check with the **Custom AWJ command** action:
+`get` on `DeviceObject/$timer/@items/TIMER_1/status/@props/value`.
 
 ### About the AWJ connection
 

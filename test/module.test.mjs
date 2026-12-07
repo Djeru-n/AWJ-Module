@@ -22,6 +22,7 @@ import {
 	slotFor,
 	formatTimerMs,
 	timerLabelResource,
+	timerTypeResource,
 	timerValueResource,
 	timerStateResource,
 } from '../dist/awjresources.js'
@@ -897,7 +898,12 @@ describe('AWJ connection', () => {
 			])
 				self.awjStore.watchSet(`__mem:${kind}${id}`, memoryResources(kind, id))
 			for (let t = 1; t <= 4; t++)
-				self.awjStore.watchSet(`__timer:${t}`, [timerStateResource(t), timerLabelResource(t), timerValueResource(t)])
+				self.awjStore.watchSet(`__timer:${t}`, [
+					timerStateResource(t),
+					timerLabelResource(t),
+					timerTypeResource(t),
+					timerValueResource(t),
+				])
 			self.awjStore.watchSet('__mem:master', [masterMemoryResource('program'), masterMemoryResource('preview')])
 			self.awjStore.attach(client)
 			UpdateActions(self)
@@ -1062,6 +1068,12 @@ describe('AWJ connection', () => {
 			assert.equal(formatTimerMs(3725000), '1:02:05')
 			assert.equal(formatTimerMs(-125000), '-02:05')
 			assert.equal(formatTimerMs(-400), '00:00')
+			assert.equal(formatTimerMs(300000, 'COUNTDOWN'), '05:00')
+			assert.equal(formatTimerMs(300000, 'STOPWATCH'), '05:00')
+			// time of day: milliseconds since midnight, always with hours
+			assert.equal(formatTimerMs(47109000, 'CURRENTTIME'), '13:05:09')
+			assert.equal(formatTimerMs(0, 'CURRENTTIME'), '00:00:00')
+			assert.equal(formatTimerMs(86_400_000 + 61000, 'CURRENTTIME'), '00:01:01')
 			assert.equal(formatTimerMs(undefined), '')
 			assert.equal(formatTimerMs('x'), '')
 			assert.equal(timerValueResource(1).parse('65000'), 65000)
@@ -1073,6 +1085,14 @@ describe('AWJ connection', () => {
 			assert.equal(v().timer_2_ms, 65000)
 			assert.equal(v().timer_1_time, '') // the mock has no value for timer 1
 			assert.equal(v().timer_1_ms, '')
+			assert.deepEqual(
+				[1, 2, 3, 4].map((t) => v()[`timer_${t}_type`]),
+				['Countdown', 'Count up', 'Time', ''],
+			)
+			assert.equal(v().timer_3_time, '13:05:09')
+			run('tt3', 'timer_time_text', { timer: 3 })
+			await sleep(80)
+			assert.equal(run('tt3', 'timer_time_text', { timer: 3 }), '13:05:09')
 			assert.ok('timer_2_time' in self.variableDefs && 'timer_2_ms' in self.variableDefs)
 			run('tt1', 'timer_time_text', { timer: 2 })
 			await sleep(80)

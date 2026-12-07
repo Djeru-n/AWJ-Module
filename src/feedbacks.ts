@@ -21,6 +21,7 @@ import {
 	layerFreezeResource,
 	loadedMemory,
 	timerStateResource,
+	timerTypeResource,
 	timerValueResource,
 	formatTimerMs,
 	masterMemoryResource,
@@ -794,8 +795,10 @@ export function UpdateFeedbacks(self: ModuleInstance): void {
 			unsubscribe: unsubscribeAwj,
 			callback: (fb) => {
 				if (!isInt(fb.options.timer, 1, LIMITS.timers)) return ''
-				const res = timerValueResource(fb.options.timer)
-				return formatTimerMs(watchAwj(fb, [res])(res.key))
+				const value = timerValueResource(fb.options.timer)
+				const type = timerTypeResource(fb.options.timer)
+				const get = watchAwj(fb, [value, type])
+				return formatTimerMs(get(value.key), get(type.key))
 			},
 		},
 

@@ -67,7 +67,7 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 				// the timer time may be pushed many times a second: only whole seconds are of interest
 				const time = /^awj:timer:(\d+):value$/.exec(key)
 				if (time) {
-					const text = formatTimerMs(value)
+					const text = formatTimerMs(value, this.awjStore.get(`awj:timer:${time[1]}:type`))
 					if (this.#timerText.get(time[1]) === text) return
 					this.#timerText.set(time[1], text)
 				}
@@ -211,7 +211,10 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 		if (this.#awjVarTimer) return
 		this.#awjVarTimer = setTimeout(() => {
 			this.#awjVarTimer = undefined
-			UpdateVariableValues(this, /^(awj_connected$|(screen|aux|master)_.*_memory$|timer_\d+_(state|label|time|ms)$)/)
+			UpdateVariableValues(
+				this,
+				/^(awj_connected$|(screen|aux|master)_.*_memory$|timer_\d+_(state|label|type|time|ms)$)/,
+			)
 		}, 50)
 	}
 

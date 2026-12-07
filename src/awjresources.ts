@@ -131,13 +131,36 @@ export const timerValueResource = (timer: number): AwjResource => ({
 	},
 })
 
-/** 65000 -> "01:05", 3725000 -> "1:02:05", -1500 -> "-00:02" (whole seconds, rounded down) */
-export function formatTimerMs(ms: unknown): string {
+export type TimerType = 'COUNTDOWN' | 'STOPWATCH' | 'CURRENTTIME'
+
+/** Type of the timer: count down, count up (stopwatch) or time of day */
+export const timerTypeResource = (timer: number): AwjResource => ({
+	key: `awj:timer:${timer}:type`,
+	path: `DeviceObject/$timer/@items/TIMER_${timer}/control/@props/type`,
+	parse: (raw) => (typeof raw === 'string' ? raw.toUpperCase() : undefined),
+})
+
+export const TIMER_TYPE_TEXT: Record<string, string> = {
+	COUNTDOWN: 'Countdown',
+	STOPWATCH: 'Count up',
+	CURRENTTIME: 'Time',
+}
+
+/**
+ * Display text of a timer value (milliseconds).
+ * Countdown / count up: 65000 -> "01:05", 3725000 -> "1:02:05", -125000 -> "-02:05" (whole seconds, rounded down).
+ * Time of day: milliseconds since midnight -> "13:05:09" (always with hours).
+ */
+export function formatTimerMs(ms: unknown, type?: unknown): string {
 	if (typeof ms !== 'number' || !Number.isFinite(ms)) return ''
+	const two = (n: number): string => String(n).padStart(2, '0')
+	if (type === 'CURRENTTIME') {
+		const day = 86_400_000
+		const total = Math.floor((((ms % day) + day) % day) / 1000)
+		return `${two(Math.floor(total / 3600))}:${two(Math.floor((total % 3600) / 60))}:${two(total % 60)}`
+	}
 	const total = Math.floor(Math.abs(ms) / 1000)
 	const h = Math.floor(total / 3600)
 	const m = Math.floor((total % 3600) / 60)
-	const sec = total % 60
-	const two = (n: number): string => String(n).padStart(2, '0')
-	return `${ms < 0 && total > 0 ? '-' : ''}${h > 0 ? `${h}:` : ''}${two(m)}:${two(sec)}`
+	return `${ms < 0 && total > 0 ? '-' : ''}${h > 0 ? `${h}:` : ''}${two(m)}:${two(total % 60)}`
 }
