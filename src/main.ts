@@ -2,7 +2,7 @@ import { InstanceBase, InstanceStatus, type SomeCompanionConfigField } from '@co
 import { UpdateActions, type ActionsSchema } from './actions.js'
 import { ApiError, AquilonClient, normalizeHost } from './api.js'
 import { AWJ_PORT, AwjClient } from './awj.js'
-import { masterMemoryResource, memoryResources, timerStateResource } from './awjresources.js'
+import { masterMemoryResource, memoryResources, timerLabelResource, timerStateResource } from './awjresources.js'
 import { LIMITS } from './types.js'
 import { AwjStore } from './awjstore.js'
 import { ThumbnailService } from './thumbnails.js'
@@ -46,6 +46,7 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 	#awj: AwjClient | undefined
 	#awjTimer: NodeJS.Timeout | undefined
 	#awjVarTimer: NodeJS.Timeout | undefined
+	#rebuildTimer: NodeJS.Timeout | undefined
 	#awjDelay = RECONNECT_MIN_MS
 	#awjWarned = false
 
@@ -54,8 +55,13 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 		this.client = new AquilonClient({ host: '', port: 80 })
 		this.awjStore = new AwjStore({
 			log: (level, message) => this.log(level, message),
-			onChange: (_key, _value, owners) => {
+			onChange: (key, value, owners) => {
 				this.#scheduleAwjVariables()
+				const label = /^awj:timer:(\d+):label$/.exec(key)
+				if (label && typeof value === 'string' && this.deviceState.timerLabels.get(Number(label[1])) !== value) {
+					this.deviceState.timerLabels.set(Number(label[1]), value)
+					this.#scheduleRebuild()
+				}
 				if (owners.length > 0) this.checkFeedbacksById(...owners)
 			},
 			onStale: () => this.#awjLost('the device does not answer'),
@@ -177,7 +183,7 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 		for (const [id, s] of this.deviceState.auxScreens)
 			if (s.isEnabled) this.awjStore.watchSet(`__mem:A${id}`, memoryResources('A', id))
 		for (let timer = 1; timer <= LIMITS.timers; timer++)
-			this.awjStore.watchSet(`__timer:${timer}`, [timerStateResource(timer)])
+			this.awjStore.watchSet(`__timer:${timer}`, [timerStateResource(timer), timerLabelResource(timer)])
 		this.awjStore.watchSet('__mem:master', [masterMemoryResource('program'), masterMemoryResource('preview')])
 	}
 
@@ -186,8 +192,19 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 		if (this.#awjVarTimer) return
 		this.#awjVarTimer = setTimeout(() => {
 			this.#awjVarTimer = undefined
-			UpdateVariableValues(this, /^(awj_connected$|(screen|aux|master)_.*_memory$|timer_\d+_state$)/)
+			UpdateVariableValues(this, /^(awj_connected$|(screen|aux|master)_.*_memory$|timer_\d+_(state|label)$)/)
 		}, 50)
+	}
+
+	/** Names read from the device changed: dropdowns and button texts are rebuilt (once, after a short pause). */
+	#scheduleRebuild(): void {
+		clearTimeout(this.#rebuildTimer)
+		this.#rebuildTimer = setTimeout(() => {
+			this.#rebuildTimer = undefined
+			if (this.#destroyed) return
+			this.#defineAll()
+			this.checkAllFeedbacks()
+		}, 500)
 	}
 
 	async #connectAwj(generation: number): Promise<void> {
@@ -269,6 +286,8 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 	#stop(): void {
 		clearTimeout(this.#reconnectTimer)
 		clearTimeout(this.#rescanTimer)
+		clearTimeout(this.#rebuildTimer)
+		this.#rebuildTimer = undefined
 		this.#reconnectTimer = undefined
 		this.#rescanTimer = undefined
 		this.poller.stop()

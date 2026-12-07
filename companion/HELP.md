@@ -72,7 +72,7 @@ A feedback starts polling its value when it is used on a button; unused values c
 - `connected`, `system_type`, `system_label`, `system_version`, `system_linked`, `system_link_name`
 - `latency_ms` – response time of the device (rounded to 10 ms)
 - With the AWJ connection: `awj_connected`, `screen_N_program_memory`, `screen_N_preview_memory`, `aux_N_program_memory`,
-  `aux_N_preview_memory`, `master_program_memory`, `master_preview_memory` (the memory that was loaded last, empty if unknown), `timer_N_state` (Stopped / Running / Paused / Elapsed)
+  `aux_N_preview_memory`, `master_program_memory`, `master_preview_memory` (the memory that was loaded last, empty if unknown), `timer_N_state` (Stopped / Running / Paused / Elapsed), `timer_N_label` (name of the timer)
 - Labels: `screen_N_label`, `aux_N_label`, `input_N_label`, `image_N_label`, `multiviewer_N_label` for everything that is enabled on the device
 - With _Poll all inputs_: `input_N_valid`, `input_N_frozen`, `input_N_status` (`OK` / `No signal` / `Frozen`) for every enabled input,
   and the counters `inputs_total`, `inputs_valid`, `inputs_invalid`, `inputs_frozen`
@@ -94,7 +94,7 @@ For anything not listed above, the **Custom REST request** and **Custom AWJ comm
 **Timers are different:** start, stop and pause are not in the guides either, but the Web RCS uses them and the community module for the older
 interface (`companion-module-analogway-awj`) shows the object path. This module sends the same commands through the AWJ connection
 (`DeviceObject/$timer/@items/TIMER_n/control/@props/xStart`, `xStop`, `xPause`). That is **not officially documented**, so check it on your device
-and tell the maintainer if a firmware does not react. Setting the timer duration is not implemented.
+and tell the maintainer if a firmware does not react. Setting the timer duration is not implemented. Names given to the timers on the device appear in the dropdowns ("Timer 1 – Opening"), on the preset buttons and in `timer_N_label`; they are read when the AWJ connection comes up and picked up again when they change.
 
 ### About the AWJ connection
 

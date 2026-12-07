@@ -1,5 +1,5 @@
 import type { LogFn } from './api.js'
-import type { AwjClient } from './awj.js'
+import { AwjError, type AwjClient } from './awj.js'
 import type { AwjResource } from './awjresources.js'
 
 export interface AwjStoreHooks {
@@ -151,6 +151,7 @@ export class AwjStore {
 						if (this.#client === client) this.#apply(res, raw)
 						ok++
 					} catch (e) {
+						if (e instanceof AwjError) ok++ // an error message is still an answer
 						this.hooks.log('debug', `AWJ read ${res.path}: ${e instanceof Error ? e.message : String(e)}`)
 					}
 				}),

@@ -42,6 +42,14 @@ export class DeviceState {
 	/** Reads a value of the AWJ store (set by the module; undefined while unknown) */
 	awjGet: (key: string) => unknown = () => undefined
 
+	/** Name of a timer as set on the device (needs the AWJ connection), empty if none */
+	timerLabel(timer: number): string {
+		return this.timerLabels.get(timer) ?? ''
+	}
+
+	/** Last known timer names; kept while the AWJ connection is down so that buttons do not lose their text */
+	timerLabels = new Map<number, string>()
+
 	/** Latest known data of an input: the polled one if available, otherwise what discovery found. */
 	input(id: number): InputInfo | undefined {
 		return this.liveInputs.get(id) ?? this.inputs.get(id)
@@ -56,6 +64,7 @@ export class DeviceState {
 		this.images.clear()
 		this.multiviewers.clear()
 		this.liveInputs.clear()
+		this.timerLabels.clear()
 		this.latencyMs = undefined
 		this.awjConnected = false
 	}

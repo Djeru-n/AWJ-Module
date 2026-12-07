@@ -20,9 +20,11 @@ import {
 	memoryResources,
 	masterMemoryResource,
 	slotFor,
+	timerLabelResource,
 	timerStateResource,
 } from '../dist/awjresources.js'
 import { ThumbnailService } from '../dist/thumbnails.js'
+import { timerChoices } from '../dist/choices.js'
 import { inputResource, layerResource, parseInput, parseScreen } from '../dist/resources.js'
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -866,7 +868,11 @@ describe('AWJ connection', () => {
 			self.awjStore = new AwjStore(
 				{
 					log: noLog,
-					onChange: (key, value, owners) => changes.push({ key, value, owners }),
+					onChange: (key, value, owners) => {
+						changes.push({ key, value, owners })
+						const m = /^awj:timer:(\d+):label$/.exec(key) // what main.ts does with timer names
+						if (m && typeof value === 'string') self.deviceState.timerLabels.set(Number(m[1]), value)
+					},
 					onStale: () => stale++,
 				},
 				60_000, // verification reads effectively off: these tests must work from pushes alone
@@ -888,7 +894,8 @@ describe('AWJ connection', () => {
 				['A', 1],
 			])
 				self.awjStore.watchSet(`__mem:${kind}${id}`, memoryResources(kind, id))
-			for (let t = 1; t <= 4; t++) self.awjStore.watchSet(`__timer:${t}`, [timerStateResource(t)])
+			for (let t = 1; t <= 4; t++)
+				self.awjStore.watchSet(`__timer:${t}`, [timerStateResource(t), timerLabelResource(t)])
 			self.awjStore.watchSet('__mem:master', [masterMemoryResource('program'), masterMemoryResource('preview')])
 			self.awjStore.attach(client)
 			UpdateActions(self)
@@ -1014,6 +1021,36 @@ describe('AWJ connection', () => {
 			await sleep(80)
 			assert.equal(run('ts4', 'timer_state_text', { timer: 1 }), 'Running')
 			awj.change('DeviceObject/$timer/@items/TIMER_1/status/@props/state', 'IDLE')
+			await sleep(60)
+		})
+		test('timer names from the device are used in dropdowns, variables and presets', () => {
+			assert.deepEqual(
+				timerChoices(self.deviceState).map((c) => c.label),
+				['Timer 1 – Opening', 'Timer 2', 'Timer 3 – Speaker 3', 'Timer 4'],
+			)
+			const v = Object.fromEntries(variableEntries(self.deviceState).map((e) => [e.id, e.value]))
+			assert.equal(v.timer_1_label, 'Opening')
+			assert.equal(v.timer_2_label, '')
+			assert.ok('timer_3_label' in self.variableDefs)
+			UpdateActions(self)
+			UpdateFeedbacks(self)
+			UpdatePresets(self)
+			const labels = (field) => field.choices.map((c) => c.label)
+			assert.deepEqual(
+				labels(self.actions.timer_transport.options[0]),
+				labels({ choices: timerChoices(self.deviceState) }),
+			)
+			assert.ok(self.feedbacks.timer_state.options[0].choices.some((c) => c.label === 'Timer 1 – Opening'))
+			assert.ok(self.presets.timer_1_start_pause.style.text.startsWith('TIMER 1\\nOpening'))
+			assert.ok(self.presets.timer_2_stop.style.text.startsWith('TIMER 2\\n'))
+			assert.ok(!self.presets.timer_2_stop.style.text.includes('undefined'))
+		})
+		test('a renamed timer is picked up from the push', async () => {
+			awj.change('DeviceObject/$timer/@items/TIMER_2/control/@props/label', 'Break')
+			await sleep(80)
+			assert.equal(self.deviceState.timerLabel(2), 'Break')
+			assert.equal(timerChoices(self.deviceState)[1].label, 'Timer 2 – Break')
+			awj.change('DeviceObject/$timer/@items/TIMER_2/control/@props/label', '')
 			await sleep(60)
 		})
 		test('timer start / stop / pause pulse the command', async () => {

@@ -12,6 +12,7 @@ import {
 	inputChoices,
 	multiviewerChoices,
 	screenChoices,
+	timerChoices,
 } from './choices.js'
 import {
 	layerPresetPath,
@@ -719,7 +720,7 @@ export function UpdateActions(self: ModuleInstance): void {
 			description:
 				'Controls a timer. Not part of the official guides: the path comes from the object model of the Web RCS. Needs the AWJ connection.',
 			options: [
-				num('timer', 'Timer', 1, LIMITS.timers, 1),
+				{ id: 'timer', type: 'dropdown', label: 'Timer', choices: timerChoices(state), default: 1 },
 				{
 					id: 'cmd',
 					type: 'dropdown',

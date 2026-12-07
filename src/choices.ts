@@ -85,3 +85,10 @@ export function sourceText(state: DeviceState, ref: { sourceType: string; source
 			return ref.sourceType
 	}
 }
+
+/** The timers, with the name from the device where there is one: "Timer 2 – Countdown" */
+export const timerChoices = (s: DeviceState): Choice[] =>
+	range(LIMITS.timers).map((id) => {
+		const label = s.timerLabel(id)
+		return { id, label: `Timer ${id}${label ? ` – ${label}` : ''}` }
+	})

@@ -14,6 +14,7 @@ import {
 	multiviewerChoices,
 	screenChoices,
 	sourceText,
+	timerChoices,
 } from './choices.js'
 import {
 	frozenOn,
@@ -745,7 +746,7 @@ export function UpdateFeedbacks(self: ModuleInstance): void {
 			description: 'True when the timer is stopped, running, paused or elapsed. Not part of the official guides.',
 			defaultStyle: GREEN,
 			options: [
-				num('timer', 'Timer', 1, LIMITS.timers, 1),
+				{ id: 'timer', type: 'dropdown', label: 'Timer', choices: timerChoices(state), default: 1 },
 				{
 					id: 'state',
 					type: 'dropdown',
@@ -772,7 +773,7 @@ export function UpdateFeedbacks(self: ModuleInstance): void {
 			type: 'value',
 			name: 'Timer state (text, AWJ)',
 			description: '"Stopped", "Running", "Paused" or "Elapsed"; empty while unknown',
-			options: [num('timer', 'Timer', 1, LIMITS.timers, 1)],
+			options: [{ id: 'timer', type: 'dropdown', label: 'Timer', choices: timerChoices(state), default: 1 }],
 			unsubscribe: unsubscribeAwj,
 			callback: (fb) => {
 				if (!isInt(fb.options.timer, 1, LIMITS.timers)) return ''

@@ -12,6 +12,17 @@ import type { LogFn } from './api.js'
  *   error  {"error":{"code":"E12","message":"..."}}
  */
 
+/** The device answered, but with an error message (for example an unknown path) */
+export class AwjError extends Error {
+	constructor(
+		readonly code: string,
+		message: string,
+	) {
+		super(`${code}: ${message}`)
+		this.name = 'AwjError'
+	}
+}
+
 export const AWJ_PORT = 10606
 const EOT = 0x04
 
@@ -167,7 +178,7 @@ export class AwjClient {
 				matched = true
 				for (const entry of set) {
 					clearTimeout(entry.timer)
-					entry.reject(new Error(`${code}: ${text}`))
+					entry.reject(new AwjError(code, text))
 				}
 				this.#pending.delete(path)
 			}

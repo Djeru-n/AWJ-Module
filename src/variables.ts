@@ -72,12 +72,14 @@ function awjEntries(state: DeviceState): Entry[] {
 			value: (get(masterMemoryResource(side).key) as number | undefined) ?? '',
 		})
 	}
-	for (let timer = 1; timer <= LIMITS.timers; timer++)
+	for (let timer = 1; timer <= LIMITS.timers; timer++) {
+		entries.push({ id: `timer_${timer}_label`, name: `Timer ${timer} name`, value: state.timerLabel(timer) })
 		entries.push({
 			id: `timer_${timer}_state`,
 			name: `Timer ${timer} state (Stopped / Running / Paused / Elapsed)`,
 			value: TIMER_TEXT[String(get(timerStateResource(timer).key))] ?? '',
 		})
+	}
 	return entries
 }
 

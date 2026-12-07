@@ -109,3 +109,10 @@ export const timerStateResource = (timer: number): AwjResource => ({
 	path: `DeviceObject/$timer/@items/TIMER_${timer}/status/@props/state`,
 	parse: (raw) => (typeof raw === 'string' ? raw.toUpperCase() : undefined),
 })
+
+/** Name given to the timer in the Web RCS (empty if none) */
+export const timerLabelResource = (timer: number): AwjResource => ({
+	key: `awj:timer:${timer}:label`,
+	path: `DeviceObject/$timer/@items/TIMER_${timer}/control/@props/label`,
+	parse: (raw) => (typeof raw === 'string' ? raw.trim() : ''),
+})

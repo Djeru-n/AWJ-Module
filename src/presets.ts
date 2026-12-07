@@ -305,7 +305,7 @@ export function UpdatePresets(self: ModuleInstance): void {
 				type: 'simple',
 				name: `Timer ${timer} start / pause`,
 				notes: 'Starts the timer, pauses it while it runs. Green: running, dark green: paused.',
-				style: style(`TIMER ${timer}\\n▶`),
+				style: style(name(`TIMER ${timer}`, state.timerLabel(timer)) + '\\n▶'),
 				steps: [{ down: [{ actionId: 'timer_transport', options: { timer, cmd: 'toggle_pause' } }], up: [] }],
 				feedbacks: [
 					{
@@ -329,7 +329,7 @@ export function UpdatePresets(self: ModuleInstance): void {
 			presets[stopId] = {
 				type: 'simple',
 				name: `Timer ${timer} stop`,
-				style: style(`TIMER ${timer}\\n⏹`),
+				style: style(name(`TIMER ${timer}`, state.timerLabel(timer)) + '\\n⏹'),
 				steps: [{ down: [{ actionId: 'timer_transport', options: { timer, cmd: 'stop' } }], up: [] }],
 				feedbacks: [],
 			}
