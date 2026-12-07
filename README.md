@@ -7,7 +7,7 @@ User documentation: [companion/HELP.md](./companion/HELP.md)
 
 ## Design
 
-- **Stateless REST, no push.** Writes are plain `POST`s. Live state is polled, but only for values that a feedback on a button
+- **REST is stateless (no push).** Writes are plain `POST`s. Live state is polled, but only for values that a feedback on a button
   actually uses (`src/poller.ts`), plus `GET /system` as heartbeat (its round-trip time is the `latency_ms` variable).
   With the option _Poll all inputs_ every enabled input is watched by an internal owner (`__input:N`) to feed the signal status variables and the _Any input has a problem_ feedback. Three failed polls in a row trigger a reconnect with back-off.
 - **AWJ (optional, `src/awj.ts`, `src/awjstore.ts`).** The second interface of the device (JSON over TCP port 10606, messages end with `0x04`,
@@ -23,13 +23,14 @@ User documentation: [companion/HELP.md](./companion/HELP.md)
 - `src/actions.ts`, `src/feedbacks.ts`, `src/variables.ts`, `src/presets.ts` use the typed schema of `@companion-module/base` 2.x.
 - Source selection (`input` + number, …) is shared between actions and feedbacks in `src/sources.ts`.
 
-The REST API has no timers, GPIO, freeze, cut or test-pattern commands. They are reachable only through the undocumented
-Web RCS WebSocket (used by `companion-module-analogway-awj`), which this module deliberately does not use.
+Neither the REST API (guide v6.0) nor the AWJ protocol (guide v6.2) offers timers (start/stop/state), GPIO, setting freeze, cut,
+take time, T-bar control or test patterns, so the module has no actions for them. Timers can only be _seen_ through the thumbnail picture.
+The older Web RCS WebSocket (used by `companion-module-analogway-awj`) is deliberately not used.
 
 ## Development
 
 ```bash
-yarn            # install (a yarn.lock is not part of this repository yet, the first install creates it)
+yarn            # install
 yarn build      # compile to dist/
 yarn dev        # compile in watch mode
 yarn lint
