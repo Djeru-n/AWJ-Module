@@ -305,7 +305,16 @@ export function UpdatePresets(self: ModuleInstance): void {
 				type: 'simple',
 				name: `Timer ${timer} start / pause`,
 				notes: 'Starts the timer, pauses it while it runs. Green: running, dark green: paused.',
-				style: style(name(`TIMER ${timer}`, state.timerLabel(timer)) + '\\n▶'),
+				style: style(name(`TIMER ${timer}`, state.timerLabel(timer)) + '\\n$(local:time)'),
+				localVariables: [
+					{
+						variableType: 'feedback',
+						variableName: 'time',
+						headline: 'Time of the timer (empty if the device does not report it)',
+						feedbackId: 'timer_time_text',
+						options: { timer },
+					},
+				],
 				steps: [{ down: [{ actionId: 'timer_transport', options: { timer, cmd: 'toggle_pause' } }], up: [] }],
 				feedbacks: [
 					{

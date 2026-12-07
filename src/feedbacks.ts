@@ -21,6 +21,8 @@ import {
 	layerFreezeResource,
 	loadedMemory,
 	timerStateResource,
+	timerValueResource,
+	formatTimerMs,
 	masterMemoryResource,
 	memoryResources,
 	transitionResource,
@@ -73,6 +75,7 @@ export type FeedbacksSchema = {
 	master_memory_text: { type: 'value'; options: { target: string }; result: string }
 	timer_state: { type: 'boolean'; options: { timer: number; state: string } }
 	timer_state_text: { type: 'value'; options: { timer: number }; result: string }
+	timer_time_text: { type: 'value'; options: { timer: number }; result: string }
 	thumbnail: { type: 'advanced'; options: { kind: string; number: number } }
 	device_connected: { type: 'boolean'; options: Record<string, never> }
 	layer_source: { type: 'boolean'; options: { screen: number; layer: number; target: string } & SourceOptions }
@@ -779,6 +782,20 @@ export function UpdateFeedbacks(self: ModuleInstance): void {
 				if (!isInt(fb.options.timer, 1, LIMITS.timers)) return ''
 				const res = timerStateResource(fb.options.timer)
 				return TIMER_STATE_TEXT[String(watchAwj(fb, [res])(res.key))] ?? ''
+			},
+		},
+
+		timer_time_text: {
+			type: 'value',
+			name: 'Timer time (text, AWJ, experimental)',
+			description:
+				'Current time of the timer as mm:ss, empty while unknown. The device may not report it, see the help page.',
+			options: [{ id: 'timer', type: 'dropdown', label: 'Timer', choices: timerChoices(state), default: 1 }],
+			unsubscribe: unsubscribeAwj,
+			callback: (fb) => {
+				if (!isInt(fb.options.timer, 1, LIMITS.timers)) return ''
+				const res = timerValueResource(fb.options.timer)
+				return formatTimerMs(watchAwj(fb, [res])(res.key))
 			},
 		},
 

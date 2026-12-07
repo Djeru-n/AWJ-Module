@@ -20,7 +20,9 @@ import {
 	memoryResources,
 	masterMemoryResource,
 	slotFor,
+	formatTimerMs,
 	timerLabelResource,
+	timerValueResource,
 	timerStateResource,
 } from '../dist/awjresources.js'
 import { ThumbnailService } from '../dist/thumbnails.js'
@@ -895,7 +897,7 @@ describe('AWJ connection', () => {
 			])
 				self.awjStore.watchSet(`__mem:${kind}${id}`, memoryResources(kind, id))
 			for (let t = 1; t <= 4; t++)
-				self.awjStore.watchSet(`__timer:${t}`, [timerStateResource(t), timerLabelResource(t)])
+				self.awjStore.watchSet(`__timer:${t}`, [timerStateResource(t), timerLabelResource(t), timerValueResource(t)])
 			self.awjStore.watchSet('__mem:master', [masterMemoryResource('program'), masterMemoryResource('preview')])
 			self.awjStore.attach(client)
 			UpdateActions(self)
@@ -1051,6 +1053,36 @@ describe('AWJ connection', () => {
 			assert.equal(self.deviceState.timerLabel(2), 'Break')
 			assert.equal(timerChoices(self.deviceState)[1].label, 'Timer 2 – Break')
 			awj.change('DeviceObject/$timer/@items/TIMER_2/control/@props/label', '')
+			await sleep(60)
+		})
+		test('timer time is formatted as mm:ss', () => {
+			assert.equal(formatTimerMs(0), '00:00')
+			assert.equal(formatTimerMs(59999), '00:59')
+			assert.equal(formatTimerMs(65000), '01:05')
+			assert.equal(formatTimerMs(3725000), '1:02:05')
+			assert.equal(formatTimerMs(-125000), '-02:05')
+			assert.equal(formatTimerMs(-400), '00:00')
+			assert.equal(formatTimerMs(undefined), '')
+			assert.equal(formatTimerMs('x'), '')
+			assert.equal(timerValueResource(1).parse('65000'), 65000)
+			assert.equal(timerValueResource(1).parse(null), undefined)
+		})
+		test('timer time: variables, feedback text and live updates; empty when the device does not report it', async () => {
+			const v = () => Object.fromEntries(variableEntries(self.deviceState).map((e) => [e.id, e.value]))
+			assert.equal(v().timer_2_time, '01:05')
+			assert.equal(v().timer_2_ms, 65000)
+			assert.equal(v().timer_1_time, '') // the mock has no value for timer 1
+			assert.equal(v().timer_1_ms, '')
+			assert.ok('timer_2_time' in self.variableDefs && 'timer_2_ms' in self.variableDefs)
+			run('tt1', 'timer_time_text', { timer: 2 })
+			await sleep(80)
+			assert.equal(run('tt1', 'timer_time_text', { timer: 2 }), '01:05')
+			awj.change('DeviceObject/$timer/@items/TIMER_2/status/@props/value', 125000)
+			await sleep(80)
+			assert.equal(run('tt1', 'timer_time_text', { timer: 2 }), '02:05')
+			assert.equal(v().timer_2_time, '02:05')
+			assert.equal(run('tt2', 'timer_time_text', { timer: 9 }), '')
+			awj.change('DeviceObject/$timer/@items/TIMER_2/status/@props/value', 65000)
 			await sleep(60)
 		})
 		test('timer start / stop / pause pulse the command', async () => {

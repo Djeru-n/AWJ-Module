@@ -24,6 +24,7 @@ export async function startAwjMock() {
 		['DeviceObject/$screen/@items/S1/$preset/@items/A/$layer/@items/1/keying/@props/enable', false],
 		['DeviceObject/$timer/@items/TIMER_1/status/@props/state', 'IDLE'],
 		['DeviceObject/$timer/@items/TIMER_1/control/@props/label', 'Opening'],
+		['DeviceObject/$timer/@items/TIMER_2/status/@props/value', 65000],
 		['DeviceObject/$timer/@items/TIMER_2/control/@props/label', ''],
 		['DeviceObject/$timer/@items/TIMER_3/control/@props/label', 'Speaker 3'],
 		['DeviceObject/$timer/@items/TIMER_2/status/@props/state', 'RUNNING'],

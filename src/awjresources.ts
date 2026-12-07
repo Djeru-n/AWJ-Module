@@ -116,3 +116,28 @@ export const timerLabelResource = (timer: number): AwjResource => ({
 	path: `DeviceObject/$timer/@items/TIMER_${timer}/control/@props/label`,
 	parse: (raw) => (typeof raw === 'string' ? raw.trim() : ''),
 })
+
+/**
+ * Current time of a timer in milliseconds. EXPERIMENTAL: the community module for the older interface reads it only on
+ * LivePremier (v4.3 or higher) and says other devices do not expose it, so it may stay empty on the Aquilon.
+ * Whether it counts the remaining or the elapsed time depends on the timer type.
+ */
+export const timerValueResource = (timer: number): AwjResource => ({
+	key: `awj:timer:${timer}:value`,
+	path: `DeviceObject/$timer/@items/TIMER_${timer}/status/@props/value`,
+	parse: (raw) => {
+		const n = typeof raw === 'string' && raw.trim() !== '' ? Number(raw) : raw
+		return typeof n === 'number' && Number.isFinite(n) ? n : undefined
+	},
+})
+
+/** 65000 -> "01:05", 3725000 -> "1:02:05", -1500 -> "-00:02" (whole seconds, rounded down) */
+export function formatTimerMs(ms: unknown): string {
+	if (typeof ms !== 'number' || !Number.isFinite(ms)) return ''
+	const total = Math.floor(Math.abs(ms) / 1000)
+	const h = Math.floor(total / 3600)
+	const m = Math.floor((total % 3600) / 60)
+	const sec = total % 60
+	const two = (n: number): string => String(n).padStart(2, '0')
+	return `${ms < 0 && total > 0 ? '-' : ''}${h > 0 ? `${h}:` : ''}${two(m)}:${two(sec)}`
+}

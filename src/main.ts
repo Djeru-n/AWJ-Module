@@ -2,7 +2,14 @@ import { InstanceBase, InstanceStatus, type SomeCompanionConfigField } from '@co
 import { UpdateActions, type ActionsSchema } from './actions.js'
 import { ApiError, AquilonClient, normalizeHost } from './api.js'
 import { AWJ_PORT, AwjClient } from './awj.js'
-import { masterMemoryResource, memoryResources, timerLabelResource, timerStateResource } from './awjresources.js'
+import {
+	masterMemoryResource,
+	memoryResources,
+	formatTimerMs,
+	timerLabelResource,
+	timerStateResource,
+	timerValueResource,
+} from './awjresources.js'
 import { LIMITS } from './types.js'
 import { AwjStore } from './awjstore.js'
 import { ThumbnailService } from './thumbnails.js'
@@ -47,6 +54,7 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 	#awjTimer: NodeJS.Timeout | undefined
 	#awjVarTimer: NodeJS.Timeout | undefined
 	#rebuildTimer: NodeJS.Timeout | undefined
+	readonly #timerText = new Map<string, string>()
 	#awjDelay = RECONNECT_MIN_MS
 	#awjWarned = false
 
@@ -56,6 +64,13 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 		this.awjStore = new AwjStore({
 			log: (level, message) => this.log(level, message),
 			onChange: (key, value, owners) => {
+				// the timer time may be pushed many times a second: only whole seconds are of interest
+				const time = /^awj:timer:(\d+):value$/.exec(key)
+				if (time) {
+					const text = formatTimerMs(value)
+					if (this.#timerText.get(time[1]) === text) return
+					this.#timerText.set(time[1], text)
+				}
 				this.#scheduleAwjVariables()
 				const label = /^awj:timer:(\d+):label$/.exec(key)
 				if (label && typeof value === 'string' && this.deviceState.timerLabels.get(Number(label[1])) !== value) {
@@ -183,7 +198,11 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 		for (const [id, s] of this.deviceState.auxScreens)
 			if (s.isEnabled) this.awjStore.watchSet(`__mem:A${id}`, memoryResources('A', id))
 		for (let timer = 1; timer <= LIMITS.timers; timer++)
-			this.awjStore.watchSet(`__timer:${timer}`, [timerStateResource(timer), timerLabelResource(timer)])
+			this.awjStore.watchSet(`__timer:${timer}`, [
+				timerStateResource(timer),
+				timerLabelResource(timer),
+				timerValueResource(timer),
+			])
 		this.awjStore.watchSet('__mem:master', [masterMemoryResource('program'), masterMemoryResource('preview')])
 	}
 
@@ -192,7 +211,7 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 		if (this.#awjVarTimer) return
 		this.#awjVarTimer = setTimeout(() => {
 			this.#awjVarTimer = undefined
-			UpdateVariableValues(this, /^(awj_connected$|(screen|aux|master)_.*_memory$|timer_\d+_(state|label)$)/)
+			UpdateVariableValues(this, /^(awj_connected$|(screen|aux|master)_.*_memory$|timer_\d+_(state|label|time|ms)$)/)
 		}, 50)
 	}
 

@@ -1,6 +1,13 @@
 import type { CompanionVariableDefinitions } from '@companion-module/base'
 import type ModuleInstance from './main.js'
-import { loadedMemory, masterMemoryResource, timerStateResource, type Side } from './awjresources.js'
+import {
+	formatTimerMs,
+	loadedMemory,
+	masterMemoryResource,
+	timerStateResource,
+	timerValueResource,
+	type Side,
+} from './awjresources.js'
 import type { DeviceState } from './state.js'
 import { LIMITS } from './types.js'
 
@@ -74,6 +81,15 @@ function awjEntries(state: DeviceState): Entry[] {
 	}
 	for (let timer = 1; timer <= LIMITS.timers; timer++) {
 		entries.push({ id: `timer_${timer}_label`, name: `Timer ${timer} name`, value: state.timerLabel(timer) })
+		const ms = get(timerValueResource(timer).key)
+		entries.push(
+			{ id: `timer_${timer}_time`, name: `Timer ${timer} time (mm:ss, experimental)`, value: formatTimerMs(ms) },
+			{
+				id: `timer_${timer}_ms`,
+				name: `Timer ${timer} time in milliseconds (experimental)`,
+				value: typeof ms === 'number' ? ms : '',
+			},
+		)
 		entries.push({
 			id: `timer_${timer}_state`,
 			name: `Timer ${timer} state (Stopped / Running / Paused / Elapsed)`,
